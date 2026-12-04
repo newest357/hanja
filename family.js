@@ -33,6 +33,7 @@ function reportSnapshot(role,alias){
     difficult.set(g,(difficult.get(g)||0)+n);
   const due=Object.entries(learning.schedule).filter(([,v])=>v.due<=today).map(([g])=>g);
   return {type:'hanja-summary',role,id:learning.id,alias,at:new Date().toISOString(),days,
+    rounds:Object.values(learning.rounds).filter(r=>r.complete).length,
     learned:allLearned().size,last:Object.keys(state.history).sort().at(-1)||'',due:due.length,
     difficult:[...difficult].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([g])=>g),
     ...(role==='parent'?{upcoming:Object.entries(learning.schedule).sort((a,b)=>a[1].due.localeCompare(b[1].due)).slice(0,5).map(([g,v])=>[g,v.due])}:{})};
@@ -42,7 +43,7 @@ function cleanReport(r,role){
   const count=x=>Number.isSafeInteger(x)&&x>=0;
   if(r.type!=='hanja-summary'||r.role!==role||typeof r.id!=='string'||r.id.length>64||
      typeof r.alias!=='string'||r.alias.length>30||!Number.isFinite(Date.parse(r.at))||
-     !(r.last===''||date(r.last))||!count(r.learned)||r.learned>50||!count(r.due)||r.due>50||
+     !(r.last===''||date(r.last))||(r.rounds!==undefined && (!count(r.rounds)||r.rounds>7))||!count(r.learned)||r.learned>50||!count(r.due)||r.due>50||
      !Array.isArray(r.days)||r.days.length!==7||!r.days.every(d=>date(d.date)&&count(d.count)&&d.count<=50&&
      (d.seconds===null||count(d.seconds))&&count(d.first)&&count(d.correct)&&d.correct<=d.first&&count(d.writes))||
      !Array.isArray(r.difficult)||!r.difficult.every(g=>valid.has(g))||
@@ -57,7 +58,7 @@ function summaryHTML(r){
   const quiz=r.days.reduce((a,d)=>[a[0]+d.correct,a[1]+d.first],[0,0]);
   const words=gs=>gs.map(g=>g+' '+names(valid.get(g))).join(', ')||'없음';
   return '<article class="learn-panel report"><h2>'+esc(r.alias)+'</h2><p>'+esc(new Date(r.at).toLocaleString('ko-KR'))+' 기준</p>'+
-   '<dl>'+[['전체 진도',r.learned+' / 50자'],['오늘 한 글자 목표',today.count?'달성':'아직 연습 중'],['최근 7일 학습',days+'일'],['최근 학습일',r.last||'기록 없음'],['오늘 활동 시간',duration(today.seconds)],['복습할 글자',r.due+'자'],['최근 7일 첫 시도 정답률',ratio(...quiz)],['다시 연습할 글자',words(r.difficult)]].map(([l,v])=>'<div><dt>'+l+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'+
+   '<dl>'+[['전체 진도',r.learned+' / 50자'],...(r.rounds===undefined?[]:[['완료한 퀴즈',r.rounds+' / 7회']]),['오늘 한 글자 목표',today.count?'달성':'아직 연습 중'],['최근 7일 학습',days+'일'],['최근 학습일',r.last||'기록 없음'],['오늘 활동 시간',duration(today.seconds)],['복습할 글자',r.due+'자'],['최근 7일 첫 시도 정답률',ratio(...quiz)],['다시 연습할 글자',words(r.difficult)]].map(([l,v])=>'<div><dt>'+l+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'+
    (r.role==='parent'?'<p>다가오는 복습 · '+(r.upcoming.map(([g,d])=>g+' ('+d.slice(5)+')').join(', ')||'첫 글자부터 시작해요.')+'</p>':'')+
    '<p>활동 시간은 학습 화면에서 센 추정치예요. 마지막 조작 후 30초를 넘긴 시간과 다른 탭을 본 시간은 제외해요.</p><details><summary>날짜별 기록</summary><table><thead><tr><th>날짜</th><th>완료 글자</th><th>활동 시간</th><th>쓰기 완료</th></tr></thead><tbody>'+r.days.map(d=>'<tr><td>'+d.date.slice(5)+'</td><td>'+d.count+'자</td><td>'+duration(d.seconds)+'</td><td>'+d.writes+'회</td></tr>').join('')+'</tbody></table></details></article>';
 }

@@ -36,9 +36,8 @@ function persist(){try{localStorage.setItem(key,JSON.stringify(state))}catch{sav
 persist();
 const allLearned=()=>new Set(Object.values(state.history).flat());
 const learning=loadLearning();
+learning.rounds ||= {};
 migrateSchedule();
-function daily(){return planToday()}
-function dailyCount(){return daily().filter(c=>(state.history[dateKey()]||[]).includes(c.glyph)).length}
 function record(c){const date=dateKey();if(!learning.schedule[c.glyph]){learning.schedule[c.glyph]={level:0,due:afterDays(date,1),last:null};saveLearning()}const chars=state.history[date]||[];const fresh=!allLearned().has(c.glyph);if(!chars.includes(c.glyph))state.history[date]=[...chars,c.glyph];persist();updateHeader();return fresh}
 let toastTimer;
 function toast(msg){const el=document.getElementById('toast');el.textContent=msg;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.textContent='',3600)}
@@ -46,17 +45,52 @@ function updateHeader(){const sound=document.getElementById('sound');sound.inner
 document.getElementById('sound').onclick=()=>{state.sound=!state.sound;persist();if(!state.sound)window.speechSynthesis?.cancel();updateHeader();toast(state.sound?'소리를 켰어요.':'소리를 껐어요.')};
 function speak(str,manual=true){if(!state.sound){if(manual)toast('위쪽 스피커를 눌러 소리를 켜 주세요.');return}if(!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance){if(manual)toast('이 기기에서는 음성 읽기를 사용할 수 없어요.');return}const synth=window.speechSynthesis;synth.cancel();const voice=new SpeechSynthesisUtterance(str);voice.lang='ko-KR';voice.rate=.83;const korean=synth.getVoices().find(v=>/^ko(?:[-_]|$)/i.test(v.lang));if(korean)voice.voice=korean;voice.onerror=e=>{if(manual&&!['canceled','interrupted'].includes(e.error))toast('한국어 음성을 재생할 수 없어요. 기기의 음성 설정을 확인해 주세요.')};synth.speak(voice)}
 window.speechSynthesis?.getVoices();
-const titles={cards:'한자 카드',write:'따라 쓰기',quiz:'뜻 맞히기',adventure:'오늘의 탐험'};
+const titles={cards:'한자 카드',write:'따라 쓰기',quiz:'뜻 맞히기',review:'복습 퀴즈',adventure:'오늘의 탐험'};
 const names=c=>c.meaning+' '+c.reading;
 const studyLink=(mode,g='',from='home')=>'#learn/'+mode+(g?'/'+encodeURIComponent(g)+'/'+from:'');
 const tag=(str)=>'<span class="mini-tag">'+str+'</span>';
 const listenBtn=()=>'<button class="btn" type="button" data-action="listen">'+icon('volume')+'소리 듣기</button>';
 const cta=(str,act,disabled=false)=>'<button type="button" class="btn primary" data-action="'+act+'" '+(disabled?'disabled':'')+'>'+str+'</button>';
 const sectionTitle=(name,ico,extra='')=>'<div class="section-title"><h2>'+icon(ico)+name+'</h2>'+extra+'</div>';
-function renderHome(){
-  const activity=(mode,sub,ctaText)=>'<a class="activity '+mode+'" href="'+(mode==='write'?'#write':studyLink(mode))+'"><img src="assets/'+mode+'.webp" alt="" width="180" height="180"><span class="activity-name">'+titles[mode]+'</span><span class="activity-desc">'+sub+'</span><span class="activity-pill">'+icon('play')+ctaText+'</span></a>';
-  const cards=daily().map((c,i)=>'<a class="today-card" href="'+studyLink('cards',c.glyph)+'"><span class="glyph glyph-tile tone'+i+'">'+c.glyph+'</span><span><strong>'+names(c)+'</strong><small>'+c.word+' · '+c.group+'</small></span><span class="play-ring">'+icon((state.history[dateKey()]||[]).includes(c.glyph)?'check':'play')+'</span></a>').join('');
-  main.innerHTML='<section class="hero"><div class="hero-copy"><span class="tag">'+icon('sprout')+'한국어문회 8급 · 50자</span><h1>여우와 함께하는<br><strong>한자 숲 탐험</strong></h1><p>하루 한 글자면 성공! 오늘도 여우와 놀아요.</p><a href="'+studyLink('adventure')+'" class="btn primary">'+icon('play')+((state.history[dateKey()]?.length>0)?'한 글자 성공! 더 놀기':'오늘 한 글자 시작')+'</a></div></section><section class="section">'+sectionTitle('한자 놀이터','games')+'<div class="activities">'+activity('cards','글자의 뜻과 소리를 익혀요','카드 보기')+activity('write','한자 50자 중에서 골라요','글자 고르기')+activity('quiz','알맞은 뜻을 골라요','퀴즈 풀기')+'</div></section><section class="section">'+sectionTitle('오늘의 한자','cards','<a class="text-link" href="#book">한자 도감 보기 '+icon('right')+'</a>')+'<div class="today-cards">'+cards+'</div><div class="home-progress">'+icon('sprout')+'오늘의 탐험 발자국<strong>'+dailyCount()+' / '+daily().length+'글자</strong><div class="progress-track" aria-hidden="true"><span style="width:'+dailyCount()/Math.max(1,daily().length)*100+'%"></span></div></div></section>';
+const roundHref = n => '#round/'+n;
+const roundName = n => n+'회 '+(n <= studyRounds ? '한자 퀴즈' : '다시 만나는 한자');
+function roundStatus(n) {
+  const entry = learning.rounds[n];
+  if (entry?.attempt) return (entry.attempt.index+1)+'번부터 이어 풀기';
+  if (entry?.complete) return '완료 · 다시 풀기';
+  return canPlayRound(n) ? '10문제 풀기' : '50자를 익히면 열려요';
+}
+function renderHome() {
+  const n = nextRound();
+  const heroHref = n ? roundHref(n) : '#learn/review';
+  const heroLabel = n ? n+'회 '+(learning.rounds[n]?.attempt ? '이어서 풀기' : '퀴즈 시작') : '한자 10자 다시 풀기';
+  const complete = Object.values(learning.rounds).filter(r=>r.complete).length;
+  const activity = (mode,href,sub,label) =>
+    '<a class="activity '+mode+'" href="'+href+'"><img src="assets/'+mode+'.webp" alt="" width="180" height="180">'+
+    '<span class="activity-name">'+titles[mode]+'</span><span class="activity-desc">'+sub+'</span>'+
+    '<span class="activity-pill">'+icon('play')+label+'</span></a>';
+  const rounds = Array.from({length:totalRounds}, (_,i)=>{
+    const num = i+1, open = canPlayRound(num);
+    const preview = num <= studyRounds ? roundGlyphs(num).slice(0,3).join(' · ')+' …' : '배운 글자 10자';
+    const body = '<strong>'+roundName(num)+'</strong><span class="round-preview">'+preview+'</span><span>'+roundStatus(num)+'</span>';
+    return open ? '<a class="round-card" href="'+roundHref(num)+'">'+body+'</a>' :
+      '<div class="round-card waiting">'+body+'</div>';
+  }).join('');
+  main.innerHTML = '<section class="hero"><div class="hero-copy"><span class="tag">'+icon('sprout')+
+    '한국어문회 8급 · 50자</span><h1>여우와 함께하는<br><strong>한자 숲 탐험</strong></h1>'+
+    '<p>열 글자씩 퀴즈를 풀어요. 더 하고 싶으면 다음 회차로 가요!</p><a class="btn primary" href="'+
+    heroHref+'">'+icon('play')+heroLabel+'</a></div></section>'+
+    '<section class="section">'+sectionTitle('나의 퀴즈 코스','sprout','<span>'+complete+' / 7회 완료</span>')+
+    '<div class="round-grid">'+rounds+'</div></section>'+
+    '<section class="section">'+sectionTitle('한자 놀이터','games')+'<div class="activities">'+
+    activity('cards',studyLink('cards'),'뜻과 소리를 먼저 익혀요','카드 보기')+
+    activity('write','#write','한자 50자 중에서 골라요','글자 고르기')+
+    activity('quiz',heroHref,'한 번에 열 문제씩 풀어요','퀴즈 풀기')+'</div>'+
+    (n && n<=studyRounds ? '<p><a class="text-link" href="#explore/'+n+'">카드 보고 따라 쓴 뒤 '+n+'회 퀴즈 풀기</a></p>' : '')+'</section>';
+  if (allLearned().size>=roundSize && Object.values(learning.schedule).some(entry=>entry.due<=dateKey()) && n) {
+    main.insertAdjacentHTML('beforeend','<section class="section">'+sectionTitle('기억을 깨우는 복습','cards')+
+      '<a class="btn" href="#learn/review">복습 퀴즈 10문제</a></section>');
+  }
 }
 const directoryFilters = {
   book: { group: '전체', query: '' },
@@ -80,7 +114,7 @@ function renderDirectory(view) {
     '<input aria-label="한자, 뜻, 소리 검색" type="search" id="query" placeholder="한자, 뜻, 소리 찾기"></label>'+
     '<div class="filters" role="group" aria-label="주제 고르기">'+groups.map(g=>
       '<button class="filter" data-group="'+g+'">'+g+'</button>').join('')+'</div>'+
-    (writing ? '<a class="btn" href="'+studyLink('write','today','write')+'">오늘의 글자 쓰기</a>' : '')+
+    (writing ? '<a class="btn" href="'+studyLink('write','today','write')+'">이번 글자 쓰기</a>' : '')+
     '</div><p class="countline" id="book-count" aria-live="polite"></p><div class="book-grid" id="book-grid"></div>';
   const input = document.getElementById('query');
   const groupButtons = main.querySelectorAll('.filter');
@@ -100,25 +134,73 @@ function renderDirectory(view) {
   groupButtons.forEach(b=>b.onclick=()=>{filters.group=b.dataset.group;showMatches()});
   showMatches();
 }
-function renderForest(){const learned=allLearned(),n=learned.size;const stat=(ico,v,t)=>'<div class="forest-stat">'+icon(ico)+'<div><strong>'+v+'</strong><small>'+t+'</small></div></div>';const stickers=[[1,'sprout','첫 새싹'],[5,'flower','숲속 꽃송이'],[15,'tree','푸른 나무'],[50,'star','한자 숲의 별']];main.innerHTML='<div class="title-block"><h1>나의 숲</h1><p>새 한자를 하나 익힐 때마다 도토리 한 알이 생겨요.</p></div><div class="stats">'+stat('acorn',n+'개','모은 도토리')+stat('book',n+' / 50','익힌 한자')+stat('sprout',dailyCount()+' / '+daily().length,'오늘 익힌 글자')+'</div><section class="section">'+sectionTitle('나의 스티커','star')+'<div class="stickers">'+stickers.map(([goal,ico,title])=>'<div class="sticker '+(n<goal?'locked':'')+'">'+icon(ico)+'<strong>'+title+'</strong><small>'+(n>=goal?'스티커를 모았어요!':'도토리 '+goal+'개 모으기')+'</small></div>').join('')+'</div></section><section class="section">'+sectionTitle('내가 익힌 한자','cards')+(n?'<div class="book-grid">'+[...learned].reverse().map(g=>bookCard(valid.get(g),'forest')).join('')+'</div>':'<div class="empty">첫 글자를 익히면 이곳에 모여요.<p style="margin-top:14px"><a class="btn primary" href="#learn/adventure">탐험 시작하기</a></p></div>')+'</section>'}
+function renderForest(){const learned=allLearned(),n=learned.size;const stat=(ico,v,t)=>'<div class="forest-stat">'+icon(ico)+'<div><strong>'+v+'</strong><small>'+t+'</small></div></div>';const stickers=[[1,'sprout','첫 새싹'],[5,'flower','숲속 꽃송이'],[15,'tree','푸른 나무'],[50,'star','한자 숲의 별']];main.innerHTML='<div class="title-block"><h1>나의 숲</h1><p>새 한자를 하나 익힐 때마다 도토리 한 알이 생겨요.</p></div><div class="stats">'+stat('acorn',n+'개','모은 도토리')+stat('book',n+' / 50','익힌 한자')+stat('sprout',(state.history[dateKey()]||[]).length+'자','오늘 익힌 글자')+'</div><section class="section">'+sectionTitle('나의 스티커','star')+'<div class="stickers">'+stickers.map(([goal,ico,title])=>'<div class="sticker '+(n<goal?'locked':'')+'">'+icon(ico)+'<strong>'+title+'</strong><small>'+(n>=goal?'스티커를 모았어요!':'도토리 '+goal+'개 모으기')+'</small></div>').join('')+'</div></section><section class="section">'+sectionTitle('내가 익힌 한자','cards')+(n?'<div class="book-grid">'+[...learned].reverse().map(g=>bookCard(valid.get(g),'forest')).join('')+'</div>':'<div class="empty">첫 글자를 익히면 이곳에 모여요.<p style="margin-top:14px"><a class="btn primary" href="#round/1">퀴즈 시작하기</a></p></div>')+'</section>'}
 let session=null,question=null,ink=null;
 function shuffle(list){for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]]}return list}
 function makeQuestion(c){const others=shuffle(catalog.filter(i=>i.meaning!==c.meaning));const choices=[c];for(const o of others){if(!choices.some(i=>i.meaning===o.meaning)){choices.push(o);if(choices.length===3)break}}return {choices:shuffle(choices),wrong:new Set(),correct:false}}
-function setupSession(mode,g,from){const specific=valid.get(g);let cards=specific?[specific]:daily();if(mode==='adventure'){const remaining=cards.filter(c=>!(state.history[dateKey()]||[]).includes(c.glyph));if(remaining.length) cards=remaining}if(!cards.length)cards=catalog.slice(0,1);return {mode,cards,from:['home','book','forest','write'].includes(from)?from:'home',i:0,step:beginStep({mode},cards[0]),newCount:0,finished:false};}
-function instructionHeader(){const s=session;const steps=['cards','write','quiz'];const stepLabels=['카드 보기','따라 쓰기','뜻 맞히기'];return '<a href="#'+s.from+'" class="back">'+icon('left')+({home:'놀이터로',book:'한자 도감으로',forest:'나의 숲으로',write:'글자 목록으로'}[s.from])+'</a><div class="lesson-heading"><h1>'+titles[s.mode]+'</h1><span class="counter-label">'+(s.i+1)+' / '+s.cards.length+'글자</span></div>'+(s.mode==='adventure'?'<div class="step-bar">'+steps.map((v,i)=>'<span class="'+(s.step===v?'current':'')+'" '+(s.step===v?'aria-current="step"':'')+'>'+(i+1)+'. '+stepLabels[i]+'</span>').join('')+'</div>':'')}
+function setupSession(mode,g,from) {
+  const specific=valid.get(g);
+  const cards=specific ? [specific] : mode==='review' ? rankedReview(catalog).slice(0,roundSize) : practiceCards();
+  const step=mode==='review' ? 'quiz' : beginStep({mode},cards[0]);
+  return {mode,cards,from:['home','book','forest','write'].includes(from)?from:'home',i:0,step,newCount:0,finished:false};
+}
+function setupRound(n) {
+  const entry=openRound(n);
+  return {mode:'quiz',round:n,cards:entry.glyphs.map(g=>valid.get(g)),from:'home',i:entry.attempt.index,
+    step:'quiz',newCount:entry.attempt.newCount,finished:false};
+}
+function instructionHeader(){const s=session;const steps=['cards','write','quiz'];const stepLabels=['카드 보기','따라 쓰기','뜻 맞히기'];return '<a href="#'+s.from+'" class="back">'+icon('left')+({home:'놀이터로',book:'한자 도감으로',forest:'나의 숲으로',write:'글자 목록으로'}[s.from])+'</a><div class="lesson-heading"><h1>'+(s.round?roundName(s.round):titles[s.mode])+'</h1><span class="counter-label">'+(s.i+1)+' / '+s.cards.length+(s.step==='quiz'?'문제':'글자')+'</span></div>'+(s.mode==='adventure'?'<div class="step-bar">'+steps.map((v,i)=>'<span class="'+(s.step===v?'current':'')+'" '+(s.step===v?'aria-current="step"':'')+'>'+(i+1)+'. '+stepLabels[i]+'</span>').join('')+'</div>':'')}
 function viewCard(c){return '<div class="learn-content"><div class="glyph bigglyph">'+c.glyph+'</div><div class="read-area">'+tag(c.group)+'<h2>'+names(c)+'</h2><p>'+c.clue+'</p><div class="example"><b>'+c.word+'</b><p>'+c.example+'</p></div>'+listenBtn()+'</div></div><div class="lesson-bottom">'+(session.mode==='adventure'?'':('<a class="btn" href="'+studyLink('write',c.glyph,session.from)+'">이 글자 써 보기</a>'))+cta(session.mode==='adventure'?'따라 쓰러 가기':'익혔어요','advance')+'</div>'}
 function viewWrite(c){return '<div class="learn-content"><div class="pad" id="pad"><span class="glyph" aria-hidden="true">'+c.glyph+'</span><canvas id="ink" aria-label="'+names(c)+' 쓰기 칸. 손가락이나 마우스로 따라 써요."></canvas></div><div class="write-area">'+tag('쓰기 연습')+'<h2>'+names(c)+'</h2><p>연한 글자 위를 손가락이나 마우스로 천천히 따라 써요.</p><div class="draw-controls"><button class="ink-btn" data-action="undo">'+icon('undo')+' 한 획 지우기</button><button class="ink-btn" data-action="clear">다시 쓰기</button></div>'+listenBtn()+'</div></div><div class="lesson-bottom"><button class="btn" data-action="skip">쓰기 건너뛰기</button>'+cta('다 썼어요','advance',true)+'</div>'}
-function viewQuiz(c){question=makeQuestion(c);return '<h2 class="quiz-title">'+(session.mode==='adventure'&&learning.plan?.review.includes(c.glyph)?'다시 만난 글자예요. 뜻이 기억나나요?':'이 한자는 어떤 뜻일까요?')+'</h2><span class="glyph quiz-glyph" aria-label="문제 한자 '+c.glyph+'">'+c.glyph+'</span><div class="choices">'+question.choices.map((x,i)=>'<button class="choice" data-choice="'+i+'">'+x.meaning+'</button>').join('')+'</div><p class="feedback" id="feedback" role="status">세 가지 뜻 중 하나를 골라요.</p><div class="lesson-bottom">'+cta(session.i===session.cards.length-1?'놀이 마치기':'다음 글자','advance',true)+'</div>'}
+function viewQuiz(c) {
+  const s=session, attempt=s.round ? learning.rounds[s.round].attempt : null;
+  const saved=attempt?.question;
+  question=saved ? {choices:saved.choices.map(g=>valid.get(g)),wrong:new Set(saved.wrong),correct:saved.correct} : makeQuestion(c);
+  const review=s.round>studyRounds || s.mode==='review' || (s.mode==='adventure' && learning.schedule[c.glyph]);
+  const prompt=review?'다시 만난 글자예요. 뜻이 기억나나요?':'이 한자는 어떤 뜻일까요?';
+  const choices=question.choices.map((choice,i)=>{
+    const wrong=question.wrong.has(i), right=question.correct && choice===c;
+    return '<button class="choice '+(wrong?'try':right?'good':'')+'" data-choice="'+i+'" '+
+      (wrong||question.correct?'disabled':'')+'>'+choice.meaning+'</button>';
+  }).join('');
+  const feedback=question.correct?'맞았어요! '+names(c)+'!':question.wrong.size?'다시 골라 봐요. '+c.clue:'세 가지 뜻 중 하나를 골라요.';
+  return '<h2 class="quiz-title">'+prompt+'</h2><span class="glyph quiz-glyph" aria-label="문제 한자 '+c.glyph+'">'+
+    c.glyph+'</span><div class="choices">'+choices+'</div><p class="feedback" id="feedback" role="status">'+feedback+
+    '</p><div class="lesson-bottom">'+cta(s.i===s.cards.length-1?'놀이 마치기':'다음 글자','advance',!question.correct)+'</div>';
+}
 function renderLesson(){releaseInk();question=null;const s=session,c=s.cards[s.i];const body=s.step==='cards'?viewCard(c):s.step==='write'?viewWrite(c):viewQuiz(c);main.innerHTML='<div class="lesson-wrap">'+instructionHeader()+'<section class="learn-panel">'+body+'</section></div>';if(s.step==='write')setupInk();if(s.step==='quiz')speak('이 한자는 어떤 뜻일까요?',false)}
-function showResult(){releaseInk();session.finished=true;const s=session;main.innerHTML='<div class="lesson-wrap"><a href="#'+s.from+'" class="back">'+icon('left')+'돌아가기</a><div class="learn-panel result"><div class="reward-mark">'+icon(s.newCount?'acorn':'sprout')+'</div><h2>'+(s.skipAll?'다음에 또 만나요!':'참 잘했어요!')+'</h2><p>'+(s.newCount?'새 한자 '+s.newCount+'글자를 익혀 도토리 '+s.newCount+'알을 모았어요.':s.skipAll?'쓰고 싶을 때 다시 연습해요.':'익힌 글자를 한 번 더 연습했어요.')+'</p><div class="result-chars">'+s.cards.map(c=>'<span class="glyph">'+c.glyph+'</span>').join('')+'</div><a class="btn primary" href="#'+s.from+'">'+({home:'놀이터로 가기',book:'도감으로 가기',forest:'나의 숲으로 가기',write:'다른 글자 쓰기'}[s.from])+'</a> <a class="btn" href="#forest">도토리 보기</a></div></div>';speak(s.skipAll?'다음에 또 만나요.':'참 잘했어요!',false)}
+function showRoundResult(s) {
+  const n=nextRound();
+  const message=n ? s.cards.length+'문제를 다 풀었어요. 쉬었다 와도 좋아요.' : '일곱 번의 퀴즈를 모두 마쳤어요!';
+  main.innerHTML='<div class="lesson-wrap"><div class="learn-panel result"><div class="reward-mark">'+icon(n?'acorn':'star')+
+    '</div><h2>'+s.round+'회 완료!</h2><p>'+message+'</p><div class="result-chars">'+
+    s.cards.map(c=>'<span class="glyph">'+c.glyph+'</span>').join('')+'</div>'+
+    (n?'<a class="btn primary" href="'+roundHref(n)+'">'+n+'회 퀴즈 풀기</a> ':'')+
+    '<a class="btn" href="#home">놀이터로 가기</a></div></div>';
+  speak('참 잘했어요!',false);
+}
+function showResult(){releaseInk();session.finished=true;const s=session;if(s.round){showRoundResult(s);return}main.innerHTML='<div class="lesson-wrap"><a href="#'+s.from+'" class="back">'+icon('left')+'돌아가기</a><div class="learn-panel result"><div class="reward-mark">'+icon(s.newCount?'acorn':'sprout')+'</div><h2>'+(s.skipAll?'다음에 또 만나요!':'참 잘했어요!')+'</h2><p>'+(s.newCount?'새 한자 '+s.newCount+'글자를 익혀 도토리 '+s.newCount+'알을 모았어요.':s.skipAll?'쓰고 싶을 때 다시 연습해요.':'익힌 글자를 한 번 더 연습했어요.')+'</p><div class="result-chars">'+s.cards.map(c=>'<span class="glyph">'+c.glyph+'</span>').join('')+'</div><a class="btn primary" href="#'+s.from+'">'+({home:'놀이터로 가기',book:'도감으로 가기',forest:'나의 숲으로 가기',write:'다른 글자 쓰기'}[s.from])+'</a> <a class="btn" href="#forest">도토리 보기</a></div></div>';speak(s.skipAll?'다음에 또 만나요.':'참 잘했어요!',false)}
 function next(skip=false){const s=session;if(!s||s.finished)return;const c=s.cards[s.i];if(s.step==='write'&&!skip&&!ink?.hasInk())return;if(s.step==='quiz'&&!question?.correct)return;
   trackTime();if(s.step==='write'&&!skip){dayStats().writes++;saveLearning()}
   if(s.mode==='adventure'&&s.step!=='quiz'){s.step=s.step==='cards'?'write':'quiz';renderLesson();return}
   if(!skip){const firstToday=!state.history[dateKey()]?.length;if(record(c))s.newCount++;s.didPractice=true;if(firstToday)toast('오늘 한 글자 성공! 여기서 쉬어도 좋아요.')}
+  if(s.round){
+    const entry=learning.rounds[s.round];
+    if(s.i+1===s.cards.length){entry.complete=true;delete entry.attempt}
+    else entry.attempt={index:s.i+1,newCount:s.newCount};
+    saveLearning();
+  }
   if(s.i===s.cards.length-1){s.skipAll=!s.didPractice;showResult();return}
-  s.i++;s.step=beginStep(s,s.cards[s.i]);renderLesson();
+  s.i++;s.step=s.mode==='review'?'quiz':beginStep(s,s.cards[s.i]);renderLesson();
 }
-function choose(i){if(!session||session.finished||!question||question.correct)return;const answer=question.choices[i],c=session.cards[session.i];if(!answer||question.wrong.has(i))return;if(!question.wrong.size)firstAnswer(c,answer.glyph===c.glyph);const b=document.querySelector('[data-choice="'+i+'"]');const f=document.getElementById('feedback');if(answer.glyph===c.glyph){question.correct=true;b.classList.add('good');f.textContent='맞았어요! '+names(c)+'!';speak('맞았어요! '+names(c)+'.',false);document.querySelectorAll('.choice').forEach(el=>el.disabled=true);document.querySelector('[data-action="advance"]').disabled=false}else{question.wrong.add(i);b.classList.add('try');b.disabled=true;f.textContent='다시 골라 봐요. '+c.clue;speak('다시 골라 봐요. '+c.clue,false)}}
+function choose(i){if(!session||session.finished||!question||question.correct)return;const answer=question.choices[i],c=session.cards[session.i];if(!answer||question.wrong.has(i))return;if(!question.wrong.size)firstAnswer(c,answer.glyph===c.glyph);const b=document.querySelector('[data-choice="'+i+'"]');const f=document.getElementById('feedback');if(answer.glyph===c.glyph){question.correct=true;b.classList.add('good');f.textContent='맞았어요! '+names(c)+'!';speak('맞았어요! '+names(c)+'.',false);document.querySelectorAll('.choice').forEach(el=>el.disabled=true);document.querySelector('[data-action="advance"]').disabled=false}else{question.wrong.add(i);b.classList.add('try');b.disabled=true;f.textContent='다시 골라 봐요. '+c.clue;speak('다시 골라 봐요. '+c.clue,false)}
+  if(session.round){
+    learning.rounds[session.round].attempt.question={
+      choices:question.choices.map(c=>c.glyph),wrong:[...question.wrong],correct:question.correct
+    };
+    saveLearning();
+  }
+}
 function releaseInk(){if(ink){ink.off();ink=null}}
 function setupInk(){const canvas=document.getElementById('ink'),ctx=canvas.getContext('2d');let paths=[],active=null,pid=null,rect;const button=document.querySelector('[data-action="advance"]');
  const hasInk=()=>paths.some(p=>p.length>1&&p.reduce((l,pt,i)=>i?l+Math.hypot(pt[0]-p[i-1][0],pt[1]-p[i-1][1]):0,0)>.035);
@@ -143,14 +225,32 @@ function renderRoute(){
   session=null;
   let active=view;
   let pageTitle;
-  if(view==='parent'||view==='admin'){pageTitle=view==='parent'?'부모 모드':'관리자 모드';renderFamily(view)} else if(view==='write'){
+  if(view==='round' || view==='explore' || (view==='learn' && mode==='quiz' && !g)){
+    const n=view==='learn'?nextRound():Number(mode);
+    active='home';
+    if(Number.isInteger(n) && n>=1 && n<=totalRounds && canPlayRound(n)){
+      session=setupRound(n);
+      if(view==='explore'){
+        session.mode='adventure';
+        session.step=learning.rounds[n].attempt.question ? 'quiz' : beginStep(session,session.cards[session.i]);
+      }
+      pageTitle=roundName(n); renderLesson();
+    } else if(view==='learn' && !n){
+      session=setupSession('review');pageTitle=titles.review;renderLesson();
+    } else renderHome();
+  } else if(view==='parent'||view==='admin'){pageTitle=view==='parent'?'부모 모드':'관리자 모드';renderFamily(view)} else if(view==='write'){
     if(!returningToPicker) directoryFilters.write={group:'전체',query:''};
     renderDirectory('write');
     active='home';
     pageTitle='한자 따라 쓰기';
   } else if(view==='book') renderDirectory('book');
   else if(view==='forest') renderForest();
-  else if(view==='learn' && Object.hasOwn(titles,mode)){
+  else if(view==='learn' && mode==='adventure' && !g && nextRound()){
+    const n=nextRound();
+    session=setupRound(n); session.mode='adventure';
+    session.step=learning.rounds[n].attempt.question ? 'quiz' : beginStep(session,session.cards[session.i]);
+    active='home'; pageTitle=roundName(n); renderLesson();
+  } else if(view==='learn' && Object.hasOwn(titles,mode)){
     session=setupSession(mode,g,from);
     active=session.from==='write'?'home':session.from;
     pageTitle=titles[mode];

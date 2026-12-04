@@ -20,21 +20,52 @@ function migrateSchedule() {
   }
   saveLearning();
 }
-function planToday() {
-  const today=dateKey();
-  if(learning.plan?.date!==today){
-    const due=catalog.filter(c=>learning.schedule[c.glyph]?.due<=today)
-      .sort((a,b)=>learning.schedule[a.glyph].due.localeCompare(learning.schedule[b.glyph].due));
-    const fresh=catalog.filter(c=>!learning.schedule[c.glyph]);
-    let selected=[...due,...fresh].slice(0,3);
-    // After all 50 are learned, offer one optional early recall on quiet days.
-    if(!selected.length){
-      selected=[...catalog].sort((a,b)=>learning.schedule[a.glyph].due.localeCompare(learning.schedule[b.glyph].due)).slice(0,1);
-    }
-    learning.plan={date:today, glyphs:selected.map(c=>c.glyph), review:selected.filter(c=>learning.schedule[c.glyph]).map(c=>c.glyph)};
-    saveLearning();
+const roundSize = 10;
+const studyRounds = 5;
+const totalRounds = 7;
+
+function nextRound() {
+  for (let n = 1; n <= totalRounds; n++) {
+    if (!learning.rounds[n]?.complete) return n;
   }
-  return learning.plan.glyphs.map(g=>valid.get(g)).filter(Boolean);
+  return null;
+}
+function canPlayRound(n) {
+  return n <= studyRounds || allLearned().size === catalog.length;
+}
+function rankedReview(cards) {
+  const mistakes = {};
+  for (const day of Object.values(learning.days)) {
+    for (const [glyph, count] of Object.entries(day.mistakes || {})) {
+      mistakes[glyph] = (mistakes[glyph] || 0) + count;
+    }
+  }
+  const today = dateKey();
+  const due = c => learning.schedule[c.glyph]?.due || '9999-12-31';
+  return [...cards].sort((a,b) =>
+    Number(due(b) <= today) - Number(due(a) <= today) ||
+    (mistakes[b.glyph] || 0) - (mistakes[a.glyph] || 0) ||
+    due(a).localeCompare(due(b)));
+}
+function roundGlyphs(n) {
+  if (learning.rounds[n]) return learning.rounds[n].glyphs;
+  if (n <= studyRounds) {
+    return catalog.slice((n - 1) * roundSize, n * roundSize).map(c => c.glyph);
+  }
+  const other = learning.rounds[n === 6 ? 7 : 6]?.glyphs || [];
+  return rankedReview(catalog.filter(c => !other.includes(c.glyph)))
+    .slice(0, roundSize).map(c => c.glyph);
+}
+function openRound(n) {
+  const entry = learning.rounds[n] ||= {glyphs:roundGlyphs(n), complete:false};
+  entry.attempt ||= {index:0, newCount:0};
+  saveLearning();
+  return entry;
+}
+function practiceCards() {
+  const n = nextRound();
+  if (n) return roundGlyphs(n).map(g => valid.get(g));
+  return rankedReview(catalog).slice(0, roundSize);
 }
 function firstAnswer(c, correct) {
   const d=dayStats(),today=dateKey(),old=learning.schedule[c.glyph];
@@ -48,7 +79,8 @@ function firstAnswer(c, correct) {
 }
 function beginStep(s,c) {
   if(s.mode!=='adventure') return s.mode;
-  return learning.plan?.review.includes(c.glyph)?'quiz':'cards';
+  if (s.round) return s.round > studyRounds ? 'quiz' : 'cards';
+  return learning.schedule[c.glyph] ? 'quiz' : 'cards';
 }
 let tickAt=performance.now(),lastInput=tickAt;
 function trackTime(){
