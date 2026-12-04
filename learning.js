@@ -3,11 +3,11 @@ const reviewIntervals = [1, 3, 7, 14, 30];
 const afterDays = (date, days) => new Date(Date.parse(date+'T00:00:00Z') + days*86400000).toISOString().slice(0,10);
 function loadLearning() {
   let saved;
-  try { saved = JSON.parse(localStorage.getItem('hanja-study-v2')) } catch {}
+  try { saved = JSON.parse(localStorage.getItem(courseKey('hanja-study-v2'))) } catch {}
   return saved || {id:crypto.randomUUID(), schedule:{}, days:{}, plan:null, since:dateKey()};
 }
 function saveLearning() {
-  try { localStorage.setItem('hanja-study-v2',JSON.stringify(learning)) } catch { saveFailed=true }
+  try { localStorage.setItem(courseKey('hanja-study-v2'),JSON.stringify(learning)) } catch { saveFailed=true }
 }
 function dayStats(date=dateKey()) {
   return learning.days[date] ||= {seconds:0, first:0, correct:0, mistakes:{}, writes:0};

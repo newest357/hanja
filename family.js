@@ -32,13 +32,16 @@ function reportSnapshot(role,alias){
   for(const day of days)for(const [g,n] of Object.entries(learning.days[day.date]?.mistakes||{}))
     difficult.set(g,(difficult.get(g)||0)+n);
   const due=Object.entries(learning.schedule).filter(([,v])=>v.due<=today).map(([g])=>g);
-  return {type:'hanja-summary',role,id:learning.id,alias,at:new Date().toISOString(),days,
+  return {type:'hanja-summary',role,grade,id:learning.id,alias,at:new Date().toISOString(),days,
     rounds:Object.values(learning.rounds).filter(r=>r.complete).length,
     learned:allLearned().size,last:Object.keys(state.history).sort().at(-1)||'',due:due.length,
     difficult:[...difficult].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([g])=>g),
     ...(role==='parent'?{upcoming:Object.entries(learning.schedule).sort((a,b)=>a[1].due.localeCompare(b[1].due)).slice(0,5).map(([g,v])=>[g,v.due])}:{})};
 }
 function cleanReport(r,role){
+  if(r.grade===undefined) r.grade='8';
+  if(!['7','8'].includes(r.grade)) throw Error();
+  const inCourse=g=>courses[r.grade].some(c=>c.glyph===g);
   const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x);
   const count=x=>Number.isSafeInteger(x)&&x>=0;
   if(r.type!=='hanja-summary'||r.role!==role||typeof r.id!=='string'||r.id.length>64||
@@ -46,8 +49,8 @@ function cleanReport(r,role){
      !(r.last===''||date(r.last))||(r.rounds!==undefined && (!count(r.rounds)||r.rounds>7))||!count(r.learned)||r.learned>50||!count(r.due)||r.due>50||
      !Array.isArray(r.days)||r.days.length!==7||!r.days.every(d=>date(d.date)&&count(d.count)&&d.count<=50&&
      (d.seconds===null||count(d.seconds))&&count(d.first)&&count(d.correct)&&d.correct<=d.first&&count(d.writes))||
-     !Array.isArray(r.difficult)||!r.difficult.every(g=>valid.has(g))||
-     (role==='parent'&&(!Array.isArray(r.upcoming)||!r.upcoming.every(([g,d])=>valid.has(g)&&date(d)))))throw Error();
+     !Array.isArray(r.difficult)||!r.difficult.every(inCourse)||
+     (role==='parent'&&(!Array.isArray(r.upcoming)||!r.upcoming.every(([g,d])=>inCourse(g)&&date(d)))))throw Error();
   return r;
 }
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -56,9 +59,9 @@ const ratio=(n,total)=>total?Math.round(100*n/total)+'% ('+n+'/'+total+')':'풀�
 function summaryHTML(r){
   const today=r.days.at(-1),days=r.days.filter(d=>d.count>0).length;
   const quiz=r.days.reduce((a,d)=>[a[0]+d.correct,a[1]+d.first],[0,0]);
-  const words=gs=>gs.map(g=>g+' '+names(valid.get(g))).join(', ')||'없음';
+  const words=gs=>gs.map(g=>g+' '+names(courses[r.grade].find(c=>c.glyph===g))).join(', ')||'없음';
   return '<article class="learn-panel report"><h2>'+esc(r.alias)+'</h2><p>'+esc(new Date(r.at).toLocaleString('ko-KR'))+' 기준</p>'+
-   '<dl>'+[['전체 진도',r.learned+' / 50자'],...(r.rounds===undefined?[]:[['완료한 퀴즈',r.rounds+' / 7회']]),['오늘 한 글자 목표',today.count?'달성':'아직 연습 중'],['최근 7일 학습',days+'일'],['최근 학습일',r.last||'기록 없음'],['오늘 활동 시간',duration(today.seconds)],['복습할 글자',r.due+'자'],['최근 7일 첫 시도 정답률',ratio(...quiz)],['다시 연습할 글자',words(r.difficult)]].map(([l,v])=>'<div><dt>'+l+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'+
+   '<dl>'+[[r.grade+'급 진도',r.learned+' / 50자'],...(r.rounds===undefined?[]:[['완료한 퀴즈',r.rounds+' / 7회']]),['오늘 한 글자 목표',today.count?'달성':'아직 연습 중'],['최근 7일 학습',days+'일'],['최근 학습일',r.last||'기록 없음'],['오늘 활동 시간',duration(today.seconds)],['복습할 글자',r.due+'자'],['최근 7일 첫 시도 정답률',ratio(...quiz)],['다시 연습할 글자',words(r.difficult)]].map(([l,v])=>'<div><dt>'+l+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'+
    (r.role==='parent'?'<p>다가오는 복습 · '+(r.upcoming.map(([g,d])=>g+' ('+d.slice(5)+')').join(', ')||'첫 글자부터 시작해요.')+'</p>':'')+
    '<p>활동 시간은 학습 화면에서 센 추정치예요. 마지막 조작 후 30초를 넘긴 시간과 다른 탭을 본 시간은 제외해요.</p><details><summary>날짜별 기록</summary><table><thead><tr><th>날짜</th><th>완료 글자</th><th>활동 시간</th><th>쓰기 완료</th></tr></thead><tbody>'+r.days.map(d=>'<tr><td>'+d.date.slice(5)+'</td><td>'+d.count+'자</td><td>'+duration(d.seconds)+'</td><td>'+d.writes+'회</td></tr>').join('')+'</tbody></table></details></article>';
 }
@@ -93,7 +96,7 @@ function renderFamily(role){
     }catch{failed++}}
     if(epoch!==familyEpoch)return;form.reset();
     document.getElementById('reports').innerHTML=[...imported.values()].map(summaryHTML).join('');
-    notice('열린 아이 '+imported.size+'명 · 이번에 확인한 파일 '+accepted+'개'+(failed?' · 열지 못한 파일 '+failed+'개 (용도와 암호를 확인하세요)':''));
+    notice('열린 리포트 '+imported.size+'개 · 이번에 확인한 파일 '+accepted+'개'+(failed?' · 열지 못한 파일 '+failed+'개 (용도와 암호를 확인하세요)':''));
   };
 }
 function showLocal(){
@@ -109,7 +112,7 @@ function showLocal(){
     try{const box=await seal(reportSnapshot(role,alias.value.trim()||'우리 아이'),pw.value);
       if(!adultOpen||epoch!==familyEpoch)return;
       const url=URL.createObjectURL(new Blob([JSON.stringify(box)],{type:'application/octet-stream'}));
-      const a=document.createElement('a');a.href=url;a.download='한자숲-'+(role==='parent'?'부모':'관리자')+'-'+dateKey()+'.hanja';a.click();
+      const a=document.createElement('a');a.href=url;a.download='한자숲-'+grade+'급-'+(role==='parent'?'부모':'관리자')+'-'+dateKey()+'.hanja';a.click();
       setTimeout(()=>URL.revokeObjectURL(url),60000);pw.value='';
       document.getElementById('exportStatus').textContent='저장한 리포트 파일을 받는 분에게 보내 주세요.';
     }catch{if(epoch===familyEpoch)document.getElementById('exportStatus').textContent='파일을 만들지 못했어요. 다시 시도해 주세요.'}

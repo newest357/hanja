@@ -18,10 +18,26 @@ const icons = {
 };
 const icon=(name)=>'<svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+icons[name]+'</svg>';
 const main=document.querySelector('main');
+const courses = {'8':gradeEight, '7':gradeSeven};
+const url = new URL(location.href);
+let grade = url.searchParams.get('grade');
+if (!Object.hasOwn(courses,grade)) {
+  grade = '8';
+  if (!location.hash || location.hash === '#home') {
+    try { if (localStorage.getItem('hanja-last-grade') === '7') grade = '7' } catch {}
+    if (grade === '7') {
+      url.searchParams.set('grade',grade);
+      history.replaceState(null,'',url);
+    }
+  }
+}
+try { localStorage.setItem('hanja-last-grade',grade) } catch {}
+const catalog = courses[grade];
+const courseKey = name => grade === '8' ? name : name+'-grade7';
 const valid=new Map(catalog.map(c=>[c.glyph,c]));
 const dateKey=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const dayIndex=key=>Date.parse(key+'T00:00:00Z')/86400000;
-const key='hanja-forest-v1';
+const key=courseKey('hanja-forest-v1');
 function loadState(){
   let v;try{v=JSON.parse(localStorage.getItem(key)||'{}')}catch{v={}}
   if(!v || typeof v!=='object')v={};
@@ -77,7 +93,7 @@ function renderHome() {
       '<div class="round-card waiting">'+body+'</div>';
   }).join('');
   main.innerHTML = '<section class="hero"><div class="hero-copy"><span class="tag">'+icon('sprout')+
-    '한국어문회 8급 · 50자</span><h1>여우와 함께하는<br><strong>한자 숲 탐험</strong></h1>'+
+    '한국어문회 '+grade+'급 · '+(grade==='7'?'신습 ':'')+'50자</span><h1>여우와 함께하는<br><strong>한자 숲 탐험</strong></h1>'+
     '<p>열 글자씩 퀴즈를 풀어요. 더 하고 싶으면 다음 회차로 가요!</p><a class="btn primary" href="'+
     heroHref+'">'+icon('play')+heroLabel+'</a></div></section>'+
     '<section class="section">'+sectionTitle('나의 퀴즈 코스','sprout','<span>'+complete+' / 7회 완료</span>')+
@@ -280,8 +296,17 @@ function renderRoute(){
     if(selected) a.setAttribute('aria-current','page');
     else a.removeAttribute('aria-current');
   });
+  const switchView=['book','write','forest','parent','admin'].includes(view)?view:'home';
+  for (const link of document.querySelectorAll('[data-grade]')) {
+    const target=new URL(location.href);
+    target.searchParams.set('grade',link.dataset.grade);
+    target.hash=switchView;
+    link.href=target.href;
+    if (link.dataset.grade===grade) link.setAttribute('aria-current','true');
+    else link.removeAttribute('aria-current');
+  }
   updateHeader();
-  document.title=(pageTitle||{home:'놀이터',book:'한자 도감',forest:'나의 숲'}[active])+' · 한자숲 놀이터';
+  document.title=(pageTitle||{home:'놀이터',book:'한자 도감',forest:'나의 숲'}[active])+' · '+grade+'급 한자숲 놀이터';
   window.scrollTo(0,0);
   main.focus({preventScroll:true});
 }
