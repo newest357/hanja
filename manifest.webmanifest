@@ -1,0 +1,17 @@
+{
+  "name": "한자숲 놀이터",
+  "short_name": "한자숲",
+  "description": "한국어문회 8급 한자 50자를 카드, 따라 쓰기, 퀴즈로 익혀요.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#faf9f4",
+  "theme_color": "#faf9f4",
+  "icons": [
+    {
+      "src": "assets/leaf-book.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
