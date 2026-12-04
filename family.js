@@ -99,11 +99,23 @@ function renderFamily(role){
     notice('열린 리포트 '+imported.size+'개 · 이번에 확인한 파일 '+accepted+'개'+(failed?' · 열지 못한 파일 '+failed+'개 (용도와 암호를 확인하세요)':''));
   };
 }
+function localMathSummary() {
+  let math;
+  try { math=JSON.parse(localStorage.getItem('forest-math-ten-v1')) } catch {}
+  if(!math || !Number.isInteger(math.completed)) return '';
+  const day=math.days?.[dateKey()];
+  const solved=Number.isInteger(day?.solved)?day.solved:0;
+  const first=Number.isInteger(day?.firstCorrect)?day.firstCorrect:0;
+  return '<section class="learn-panel report"><h2>이 기기의 수학 기록</h2><p>도토리로 10 만들기</p><dl>'+
+    '<div><dt>오늘 푼 문제</dt><dd>'+solved+'문제</dd></div>'+
+    '<div><dt>오늘 첫 시도 정답</dt><dd>'+first+'문제</dd></div>'+
+    '<div><dt>마친 놀이</dt><dd>'+math.completed+'회</dd></div></dl></section>';
+}
 function showLocal(){
   const epoch=familyEpoch;
   main.innerHTML='<div class="title-block"><h1>부모 모드</h1><button class="btn" id="lock">잠그기</button></div>'+
-    summaryHTML(reportSnapshot('parent','이 기기의 학습 기록'))+
-    '<section class="learn-panel"><h2>원격 확인용 리포트 보내기</h2><p>받는 분에게 파일을 보내고, 공유 암호는 따로 알려 주세요. 새 기록을 보려면 최신 파일을 다시 보내 주세요.</p>'+
+    summaryHTML(reportSnapshot('parent','이 기기의 학습 기록'))+localMathSummary()+
+    '<section class="learn-panel"><h2>한자 학습 리포트 보내기</h2><p>받는 분에게 파일을 보내고, 공유 암호는 따로 알려 주세요. 새 기록을 보려면 최신 파일을 다시 보내 주세요.</p>'+
     '<form id="exportReport"><label>아이 별명<input required maxlength="30" placeholder="예: 여우"></label><label>받는 사람<select><option value="parent">부모</option><option value="admin">관리자</option></select></label><label>리포트 공유 암호 (10자 이상)<input type="password" required minlength="10" maxlength="128" autocomplete="new-password"></label><button class="btn primary">암호화 파일 저장</button></form><p id="exportStatus" role="status"></p></section>';
   document.querySelector('#lock').onclick=renderRoute;
   document.querySelector('#exportReport').onsubmit=async e=>{

@@ -7,24 +7,26 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="한자숲">
-<meta name="description" content="꼬마 여우와 함께 한자 카드, 따라 쓰기, 뜻 맞히기로 한국어문회 8급 50자와 7급 신습 50자를 익혀요.">
-<title>한자숲 놀이터</title>
+<meta name="description" content="한자와 수학을 놀이로 익히는 초등 배움터">
 <link rel="icon" href="assets/leaf-book.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/leaf-book.svg">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css?v=grades1">
-<script defer src="data.js?v=grades1"></script><script defer src="grade7.js?v=1"></script><script defer src="learning.js?v=grades1"></script><script defer src="family.js?v=grades1"></script><script defer src="stroke-data.js?v=1"></script><script defer src="strokes-grade7.js?v=1"></script><script defer src="stroke-player.js?v=1"></script><script defer src="app.js?v=grades1"></script>
-</head>
-<body>
-<a class="skip" href="#main">본문으로 가기</a>
-<header><div class="bar">
-<a class="brand" href="#home"><img width="42" height="42" src="assets/leaf-book.svg" alt=""><span>한자숲 <b>놀이터</b></span></a>
-<nav aria-label="주 메뉴"><a data-nav="home" href="#home"><i data-icon="home"></i>놀이터</a><a data-nav="book" href="#book"><i data-icon="book"></i>한자 도감</a><a data-nav="forest" href="#forest"><i data-icon="sprout"></i>나의 숲</a></nav>
-<div class="tools"><button class="sound-btn" id="sound" type="button"></button><a class="acorn-counter" href="#forest" id="counter"></a></div>
-</div></header>
-<nav class="grade-picker" aria-label="학습 급수"><span>급수 고르기</span>
-<a data-grade="8" href="?grade=8#home">8급</a><a data-grade="7" href="?grade=7#home">7급</a></nav>
-<main id="main" tabindex="-1"></main>
-<footer class="family-links"><a href="#parent">부모 모드</a><a href="#admin">관리자 모드</a><a href="assets/stroke-license.txt">획순 자료 출처</a></footer>
-<div id="toast" class="toast" role="status"></div>
-</body></html>
+<link rel="stylesheet" href="subjects.css?v=1">
+<title>과목 고르기 · 숲속 놀이터</title>
+<script>
+// Earlier bookmarks link directly to Hanja lessons on the original entry page.
+const route=location.hash.split('/')[0];
+if (route !== '#subjects' && (new URLSearchParams(location.search).has('grade') ||
+    ['#book','#forest','#write','#learn','#round','#explore','#parent','#admin'].includes(route))) {
+  location.replace('hanja.html'+location.search+location.hash);
+}
+</script>
+</head><body>
+<header><div class="bar hub-bar"><a class="brand" href="./#subjects"><img width="42" height="42" src="assets/leaf-book.svg" alt=""><span>숲속 <b>놀이터</b></span></a></div></header>
+<main id="main"><section class="hero"><div class="hero-copy"><h1>오늘은 무엇을<br><strong>배워 볼까요?</strong></h1></div></section>
+<nav class="subject-grid" aria-label="과목 고르기">
+<a class="subject-tile" href="hanja.html#home"><span class="subject-symbol hanja-mark" aria-hidden="true">木</span><strong>한자</strong><span>8급 · 7급 한자 탐험</span></a>
+<div class="subject-tile soon"><span class="subject-symbol korean-mark" aria-hidden="true">가</span><strong>국어</strong><span>준비 중</span></div>
+<a class="subject-tile" href="math.html"><span class="subject-symbol math-mark" aria-hidden="true">1+2</span><strong>수학</strong><span>도토리로 10 만들기</span></a>
+</nav></main></body></html>

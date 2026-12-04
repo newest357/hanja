@@ -1,0 +1,22 @@
+.hub-bar{display:flex;align-items:center;justify-content:space-between;min-height:70px;padding:8px 0}
+.subject-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+.subject-tile{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 15px;background:white;border:1px solid var(--line);border-radius:20px;padding:22px;color:var(--ink)}
+.subject-tile strong{font-size:1.55rem}.subject-tile>span:last-child{color:#565e50}
+.subject-symbol{grid-row:span 2;display:grid;place-items:center;width:62px;height:62px;border-radius:18px;font-size:1.65rem;font-weight:750}
+.hanja-mark{font-family:Hanja,serif;color:#375c43;background:#e5f0de}.korean-mark{color:#686361;background:#eeeae6}.math-mark{color:#8a4a24;background:#ffedce}
+a.subject-tile:hover{border-color:#9cae85;background:#fafcf7}.soon{background:#f5f4f1}
+.math-page{background:#fbfaf5}.math-page main{max-width:880px}.symbol-sheet{position:absolute;pointer-events:none}
+.math-panel{background:white;border:1px solid var(--line);border-radius:24px;padding:clamp(16px,4vw,36px);margin-top:16px}
+.math-panel h1,.math-panel h2{line-height:1.3;text-wrap:balance}.math-panel h1{font-size:clamp(1.65rem,4vw,2.65rem)}
+.math-panel p{line-height:1.65;margin-top:8px}.math-actions,.math-answers,.math-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.math-actions,.math-answers{margin-top:16px}
+.math-top{justify-content:space-between}.math-top span{font-weight:700;color:#516447}.math-top a{min-height:44px;display:grid;align-items:center}
+.math-board{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;margin:18px 0}
+.math-board section{border-radius:18px;padding:14px;background:#f5f5e9}.math-board section+section{background:#fff4df}
+.math-board h3{font-size:1.05rem;margin:0 0 10px}.ten-frame{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.nut-cell{display:grid;place-items:center;min-height:44px;aspect-ratio:1;background:#fff;border:1px dashed #b5bca3;border-radius:9px}
+.nut-cell.filled{background:#e9eedc;border-style:solid}.nut-cell.moved{background:#ffe1a6;border-color:#b78035}
+.nut-icon{width:clamp(21px,4vw,39px);height:auto}.nut-pile{display:flex;flex-wrap:wrap;gap:3px;align-items:start}
+.nut-button{display:grid;place-items:center;width:46px;height:46px;border-radius:9px;background:#fffaf0;border:1px solid #dbc393}.nut-button:hover:enabled{background:#ffdfa0}
+.math-answers .btn{font-size:1.45rem;min-width:64px;min-height:52px}.math-feedback{font-weight:650;color:#405c3c}.math-answers button[aria-pressed="true"]{background:#e4efd8}
+.math-page .btn:disabled{opacity:.55}.storage-note{text-align:center;color:#6e4831}.math-summary{font-weight:600}
+@media(max-width:760px){.subject-grid{grid-template-columns:1fr}.subject-tile{padding:14px}.subject-symbol{width:52px;height:52px}.math-board{grid-template-columns:1fr}.math-board .nut-cell{aspect-ratio:auto;min-height:45px}.math-board section{padding:11px}.math-page .hero{background-position:58% center}.math-page .hero-copy{max-width:68%}}
