@@ -1,0 +1,12 @@
+.detective-panel{max-width:780px;margin-inline:auto}
+.detective-panel h1{margin:0 0 18px}
+.detective-clues{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin:0 0 22px}
+.detective-clues div{padding:15px 18px;background:#eef3df;border:1px solid #d8e3bf;border-radius:16px}
+.detective-clues div:nth-child(2){background:#fff3da;border-color:#f0d7a5}
+.detective-clues dt{color:#465246;font-size:.95rem;font-weight:650}
+.detective-clues dd{margin:6px 0 0;font-size:clamp(1.15rem,3vw,1.55rem);font-weight:700;line-height:1.45}
+.detective-panel h2{font-size:clamp(1.2rem,2.7vw,1.6rem);word-break:keep-all}
+.detective-options{display:grid;gap:9px;margin:16px 0}
+.detective-choice.btn{min-height:54px;justify-content:flex-start;text-align:left;font-size:1.12rem;line-height:1.5;white-space:normal;word-break:keep-all}
+.detective-choice[aria-pressed=true]:disabled{color:#294a2b;background:#e4efd8;border-color:#889e72;opacity:1}
+.detective-panel .math-feedback:empty{display:none}

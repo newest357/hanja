@@ -48,9 +48,11 @@ function stats(){
 function intro(){
   const s=progress.active, today=progress.days[dayKey()]?.solved||0;
   mathRoot.innerHTML='<section class="hero"><div class="hero-copy"><span class="tag">초등 1학년 수학</span>'+
-    '<h1>도토리로<br><strong>10 만들기</strong></h1><p>도토리를 옮겨 열 칸을 채워요. 열 개씩 묶으면 덧셈이 쉬워져요.</p>'+
-    '<button class="btn primary" data-do="start">'+(s?(s.index+1)+'번 문제 이어 하기':'10문제 시작')+'</button></div></section>'+
-    '<section class="math-panel"><h2>나의 수학 기록</h2><p>오늘 푼 문제 '+today+'개 · 마친 놀이 '+progress.completed+'회</p></section>';
+    '<h1>50까지의<br><strong>수 탐정</strong></h1><p>5단원 심화 · 단서를 모아 수수께끼 10개를 풀어요.</p>'+
+    '<a class="btn primary" href="challenge.html">수 탐정 도전</a></div></section>'+
+    '<section class="math-panel"><h2>도토리로 10 만들기</h2><p>도토리를 옮겨 열 칸을 채워요.</p>'+
+    '<button class="btn primary" data-do="start">'+(s?(s.index+1)+'번 문제 이어 하기':'10문제 시작')+'</button></section>'+
+    '<section class="math-panel"><h2>나의 도토리 기록</h2><p>오늘 푼 문제 '+today+'개 · 마친 놀이 '+progress.completed+'회</p></section>';
 }
 function board(q,s){
   const filled=q.first+s.moved, left=q.second-s.moved;

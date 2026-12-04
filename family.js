@@ -100,16 +100,22 @@ function renderFamily(role){
   };
 }
 function localMathSummary() {
-  let math;
-  try { math=JSON.parse(localStorage.getItem('forest-math-ten-v1')) } catch {}
-  if(!math || !Number.isInteger(math.completed)) return '';
-  const day=math.days?.[dateKey()];
-  const solved=Number.isInteger(day?.solved)?day.solved:0;
-  const first=Number.isInteger(day?.firstCorrect)?day.firstCorrect:0;
-  return '<section class="learn-panel report"><h2>이 기기의 수학 기록</h2><p>도토리로 10 만들기</p><dl>'+
-    '<div><dt>오늘 푼 문제</dt><dd>'+solved+'문제</dd></div>'+
-    '<div><dt>오늘 첫 시도 정답</dt><dd>'+first+'문제</dd></div>'+
-    '<div><dt>마친 놀이</dt><dd>'+math.completed+'회</dd></div></dl></section>';
+  const activities = [
+    ['forest-math-ten-v1','도토리로 10 만들기'],
+    ['forest-math-fifty-v1','50까지의 수 탐정']
+  ];
+  const rows = activities.map(([key,title]) => {
+    let math;
+    try { math=JSON.parse(localStorage.getItem(key)) } catch {}
+    if(!math || !Number.isInteger(math.completed)) return '';
+    const day=math.days?.[dateKey()];
+    const solved=Number.isInteger(day?.solved)?day.solved:0;
+    const first=Number.isInteger(day?.firstCorrect)?day.firstCorrect:0;
+    return '<h3>'+title+'</h3><dl><div><dt>오늘 푼 문제</dt><dd>'+solved+'문제</dd></div>'+
+      '<div><dt>오늘 첫 시도 정답</dt><dd>'+first+'문제</dd></div>'+
+      '<div><dt>마친 놀이</dt><dd>'+math.completed+'회</dd></div></dl>';
+  }).join('');
+  return rows ? '<section class="learn-panel report"><h2>이 기기의 수학 기록</h2>'+rows+'</section>' : '';
 }
 function showLocal(){
   const epoch=familyEpoch;
