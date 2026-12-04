@@ -31,3 +31,13 @@ a.round-card:hover,a.round-card:focus-visible{background:#eef5e5;border-color:#8
 .round-card.waiting{background:#f0f1e9;color:#545d4e}
 .result-chars{flex-wrap:wrap}
 @media(max-width:480px){.round-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.round-card{padding:13px 10px}}
+
+.stroke-board{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.stroke-ghost{fill:#c7cbb6}.stroke-done{fill:#52754d}
+.stroke-trace{fill:none;stroke:#ac4b21;stroke-width:138;stroke-linecap:round;stroke-linejoin:round}
+.stroke-pen{fill:#fff7de;stroke:#9d421c;stroke-width:10}
+.pad.watching canvas{visibility:hidden}.write-area.watching .draw-controls{display:none}
+.stroke-controls{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+.stroke-controls .btn{min-height:46px}.stroke-controls [hidden]{display:none}
+.write-area .stroke-count{font-weight:700;color:var(--green)}
+@media (max-width:480px),(min-width:741px) and (max-width:1024px) and (orientation:portrait){.stroke-controls{justify-content:center}}

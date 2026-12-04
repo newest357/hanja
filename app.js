@@ -151,7 +151,21 @@ function setupRound(n) {
 }
 function instructionHeader(){const s=session;const steps=['cards','write','quiz'];const stepLabels=['카드 보기','따라 쓰기','뜻 맞히기'];return '<a href="#'+s.from+'" class="back">'+icon('left')+({home:'놀이터로',book:'한자 도감으로',forest:'나의 숲으로',write:'글자 목록으로'}[s.from])+'</a><div class="lesson-heading"><h1>'+(s.round?roundName(s.round):titles[s.mode])+'</h1><span class="counter-label">'+(s.i+1)+' / '+s.cards.length+(s.step==='quiz'?'문제':'글자')+'</span></div>'+(s.mode==='adventure'?'<div class="step-bar">'+steps.map((v,i)=>'<span class="'+(s.step===v?'current':'')+'" '+(s.step===v?'aria-current="step"':'')+'>'+(i+1)+'. '+stepLabels[i]+'</span>').join('')+'</div>':'')}
 function viewCard(c){return '<div class="learn-content"><div class="glyph bigglyph">'+c.glyph+'</div><div class="read-area">'+tag(c.group)+'<h2>'+names(c)+'</h2><p>'+c.clue+'</p><div class="example"><b>'+c.word+'</b><p>'+c.example+'</p></div>'+listenBtn()+'</div></div><div class="lesson-bottom">'+(session.mode==='adventure'?'':('<a class="btn" href="'+studyLink('write',c.glyph,session.from)+'">이 글자 써 보기</a>'))+cta(session.mode==='adventure'?'따라 쓰러 가기':'익혔어요','advance')+'</div>'}
-function viewWrite(c){return '<div class="learn-content"><div class="pad" id="pad"><span class="glyph" aria-hidden="true">'+c.glyph+'</span><canvas id="ink" aria-label="'+names(c)+' 쓰기 칸. 손가락이나 마우스로 따라 써요."></canvas></div><div class="write-area">'+tag('쓰기 연습')+'<h2>'+names(c)+'</h2><p>연한 글자 위를 손가락이나 마우스로 천천히 따라 써요.</p><div class="draw-controls"><button class="ink-btn" data-action="undo">'+icon('undo')+' 한 획 지우기</button><button class="ink-btn" data-action="clear">다시 쓰기</button></div>'+listenBtn()+'</div></div><div class="lesson-bottom"><button class="btn" data-action="skip">쓰기 건너뛰기</button>'+cta('다 썼어요','advance',true)+'</div>'}
+function viewWrite(c) {
+  return '<div class="learn-content"><div class="pad" id="pad">'+strokeBoard(c.glyph)+
+    '<canvas id="ink" aria-label="'+names(c)+' 쓰기 칸. 손가락이나 펜으로 따라 써요."></canvas></div>'+
+    '<div class="write-area">'+tag('쓰기 연습')+'<h2>'+names(c)+'</h2>'+
+    '<p>획순을 보고, 연한 글자 위에 따라 써요.</p>'+
+    '<p class="stroke-count" role="status" aria-live="polite"></p>'+
+    '<div class="stroke-controls"><button class="btn primary" data-stroke="play">획순 보기</button>'+
+    '<button class="btn" data-stroke="back" hidden>이전 획</button>'+
+    '<button class="btn" data-stroke="step">한 획씩 보기</button>'+
+    '<button class="btn" data-stroke="write" hidden>따라 쓰기</button></div>'+
+    '<div class="draw-controls"><button class="ink-btn" data-action="undo">'+icon('undo')+' 한 획 지우기</button>'+
+    '<button class="ink-btn" data-action="clear">다시 쓰기</button></div>'+listenBtn()+
+    '</div></div><div class="lesson-bottom"><button class="btn" data-action="skip">쓰기 건너뛰기</button>'+
+    cta('다 썼어요','advance',true)+'</div>';
+}
 function viewQuiz(c) {
   const s=session, attempt=s.round ? learning.rounds[s.round].attempt : null;
   const saved=attempt?.question;
@@ -204,12 +218,13 @@ function choose(i){if(!session||session.finished||!question||question.correct)re
 function releaseInk(){if(ink){ink.off();ink=null}}
 function setupInk(){const canvas=document.getElementById('ink'),ctx=canvas.getContext('2d');let paths=[],active=null,pid=null,rect;const button=document.querySelector('[data-action="advance"]');
  const hasInk=()=>paths.some(p=>p.length>1&&p.reduce((l,pt,i)=>i?l+Math.hypot(pt[0]-p[i-1][0],pt[1]-p[i-1][1]):0,0)>.035);
- function draw(){rect=canvas.getBoundingClientRect();const dpr=Math.min(3,devicePixelRatio||1);const side=Math.round(rect.width*dpr);if(!side)return;if(canvas.width!==side||canvas.height!==side){canvas.width=canvas.height=side}ctx.clearRect(0,0,side,side);ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#537547';ctx.fillStyle='#537547';ctx.lineWidth=side*.035;for(const p of paths){if(!p.length)continue;ctx.beginPath();ctx.moveTo(p[0][0]*side,p[0][1]*side);if(p.length===1){ctx.arc(p[0][0]*side,p[0][1]*side,ctx.lineWidth/2,0,2*Math.PI);ctx.fill()}else{for(const [x,y] of p.slice(1))ctx.lineTo(x*side,y*side);ctx.stroke()}}button.disabled=!hasInk()}
+ const player=setupStrokePlayer(session.cards[session.i].glyph,canvas,hasInk);
+ function draw(){rect=canvas.getBoundingClientRect();const dpr=Math.min(3,devicePixelRatio||1);const side=Math.round(rect.width*dpr);if(!side)return;if(canvas.width!==side||canvas.height!==side){canvas.width=canvas.height=side}ctx.clearRect(0,0,side,side);ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#537547';ctx.fillStyle='#537547';ctx.lineWidth=side*.035;for(const p of paths){if(!p.length)continue;ctx.beginPath();ctx.moveTo(p[0][0]*side,p[0][1]*side);if(p.length===1){ctx.arc(p[0][0]*side,p[0][1]*side,ctx.lineWidth/2,0,2*Math.PI);ctx.fill()}else{for(const [x,y] of p.slice(1))ctx.lineTo(x*side,y*side);ctx.stroke()}}button.disabled=player.watching()||!hasInk()}
  function point(e){rect=canvas.getBoundingClientRect();return [Math.min(1,Math.max(0,(e.clientX-rect.left)/rect.width)),Math.min(1,Math.max(0,(e.clientY-rect.top)/rect.height))]}
- canvas.onpointerdown=e=>{if(active||e.button!==0)return;e.preventDefault();pid=e.pointerId;active=[point(e)];paths.push(active);canvas.setPointerCapture(pid);draw()};
+ canvas.onpointerdown=e=>{if(player.watching()||active||e.button!==0)return;e.preventDefault();pid=e.pointerId;active=[point(e)];paths.push(active);canvas.setPointerCapture(pid);draw()};
  canvas.onpointermove=e=>{if(!active||pid!==e.pointerId)return;active.push(point(e));draw()};
  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(e.pointerId!==pid)return;active=null;pid=null;draw()};
- const obs=new ResizeObserver(draw);obs.observe(canvas);draw();ink={hasInk,clear:()=>{paths=[];active=null;draw()},undo:()=>{paths.pop();active=null;draw()},off:()=>obs.disconnect()};
+ const obs=new ResizeObserver(draw);obs.observe(canvas);draw();ink={hasInk,clear:()=>{paths=[];active=null;draw()},undo:()=>{paths.pop();active=null;draw()},off:()=>{player.stop();obs.disconnect()}};
 }
 function renderRoute(){
   trackTime();familyLock();main.classList.remove('family');
