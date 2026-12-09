@@ -1,16 +1,22 @@
 {
-  "name": "한자숲 놀이터",
-  "short_name": "한자숲",
-  "description": "한자와 수학을 놀이로 익히는 초등 배움터",
+  "name": "은수",
+  "short_name": "은수",
+  "description": "한자·국어·수학을 놀이로 익히는 은수의 숲속 놀이터",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#faf9f4",
   "theme_color": "#faf9f4",
   "icons": [
     {
-      "src": "assets/leaf-book.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "assets/eunsu-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/eunsu-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any"
     }
   ]
