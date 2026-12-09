@@ -57,15 +57,37 @@ migrateSchedule();
 function record(c){const date=dateKey();if(!learning.schedule[c.glyph]){learning.schedule[c.glyph]={level:0,due:afterDays(date,1),last:null};saveLearning()}const chars=state.history[date]||[];const fresh=!allLearned().has(c.glyph);if(!chars.includes(c.glyph))state.history[date]=[...chars,c.glyph];persist();updateHeader();return fresh}
 let toastTimer;
 function toast(msg){const el=document.getElementById('toast');el.textContent=msg;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.textContent='',3600)}
-function updateHeader(){const sound=document.getElementById('sound');sound.innerHTML=icon(state.sound?'volume':'mute');sound.title=state.sound?'소리 끄기':'소리 켜기';sound.setAttribute('aria-label',sound.title);sound.setAttribute('aria-pressed',state.sound);const count=document.getElementById('counter');count.innerHTML=icon('acorn')+' '+allLearned().size;count.setAttribute('aria-label','모은 도토리 '+allLearned().size+'개. 나의 숲 열기')}
-document.getElementById('sound').onclick=()=>{state.sound=!state.sound;persist();if(!state.sound)window.speechSynthesis?.cancel();updateHeader();toast(state.sound?'소리를 켰어요.':'소리를 껐어요.')};
-function speak(str,manual=true){if(!state.sound){if(manual)toast('위쪽 스피커를 눌러 소리를 켜 주세요.');return}if(!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance){if(manual)toast('이 기기에서는 음성 읽기를 사용할 수 없어요.');return}const synth=window.speechSynthesis;synth.cancel();const voice=new SpeechSynthesisUtterance(str);voice.lang='ko-KR';voice.rate=.83;const korean=synth.getVoices().find(v=>/^ko(?:[-_]|$)/i.test(v.lang));if(korean)voice.voice=korean;voice.onerror=e=>{if(manual&&!['canceled','interrupted'].includes(e.error))toast('한국어 음성을 재생할 수 없어요. 기기의 음성 설정을 확인해 주세요.')};synth.speak(voice)}
-window.speechSynthesis?.getVoices();
+function updateHeader(){const sound=document.getElementById('sound');sound.innerHTML=icon(state.sound?'volume':'mute');sound.title=state.sound?'정답 효과음 끄기':'정답 효과음 켜기';sound.setAttribute('aria-label',sound.title);sound.setAttribute('aria-pressed',state.sound);const count=document.getElementById('counter');count.innerHTML=icon('acorn')+' '+allLearned().size;count.setAttribute('aria-label','모은 도토리 '+allLearned().size+'개. 나의 숲 열기')}
+document.getElementById('sound').onclick=()=>{state.sound=!state.sound;persist();updateHeader();toast(state.sound?'정답 효과음을 켰어요.':'정답 효과음을 껐어요.')};
+let answerAudio=null;
+function playCorrectChime(){
+  if(!state.sound)return;
+  try{
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if(!Audio)return;
+    if(!answerAudio||answerAudio.state==='closed')answerAudio=new Audio();
+    const ctx=answerAudio;
+    const play=()=>{
+      if(!state.sound)return;
+      const t=ctx.currentTime;
+      [523.25,659.25,783.99].forEach((hz,i)=>{
+        const osc=ctx.createOscillator(), gain=ctx.createGain(), at=t+i*.085;
+        osc.type='sine';osc.frequency.value=hz;
+        gain.gain.setValueAtTime(.0001,at);
+        gain.gain.exponentialRampToValueAtTime(.075,at+.012);
+        gain.gain.exponentialRampToValueAtTime(.0001,at+.23);
+        osc.connect(gain);gain.connect(ctx.destination);
+        osc.onended=()=>{osc.disconnect();gain.disconnect()};
+        osc.start(at);osc.stop(at+.24);
+      });
+    };
+    if(ctx.state==='running')play();else ctx.resume().then(play).catch(()=>{});
+  }catch{}
+}
 const titles={cards:'한자 카드',write:'따라 쓰기',quiz:'뜻 맞히기',review:'복습 퀴즈',adventure:'오늘의 탐험'};
 const names=c=>c.meaning+' '+c.reading;
 const studyLink=(mode,g='',from='home')=>'#learn/'+mode+(g?'/'+encodeURIComponent(g)+'/'+from:'');
 const tag=(str)=>'<span class="mini-tag">'+str+'</span>';
-const listenBtn=()=>'<button class="btn" type="button" data-action="listen">'+icon('volume')+'소리 듣기</button>';
 const cta=(str,act,disabled=false)=>'<button type="button" class="btn primary" data-action="'+act+'" '+(disabled?'disabled':'')+'>'+str+'</button>';
 const sectionTitle=(name,ico,extra='')=>'<div class="section-title"><h2>'+icon(ico)+name+'</h2>'+extra+'</div>';
 const roundHref = n => '#round/'+n;
@@ -99,7 +121,7 @@ function renderHome() {
     '<section class="section">'+sectionTitle('나의 퀴즈 코스','sprout','<span>'+complete+' / 7회 완료</span>')+
     '<div class="round-grid">'+rounds+'</div></section>'+
     '<section class="section">'+sectionTitle('한자 놀이터','games')+'<div class="activities">'+
-    activity('cards',studyLink('cards'),'뜻과 소리를 먼저 익혀요','카드 보기')+
+    activity('cards',studyLink('cards'),'뜻과 음를 먼저 익혀요','카드 보기')+
     activity('write','#write','한자 50자 중에서 골라요','글자 고르기')+
     activity('quiz',heroHref,'한 번에 열 문제씩 풀어요','퀴즈 풀기')+'</div>'+
     (n && n<=studyRounds ? '<p><a class="text-link" href="#explore/'+n+'">카드 보고 따라 쓴 뒤 '+n+'회 퀴즈 풀기</a></p>' : '')+'</section>';
@@ -123,11 +145,11 @@ function renderDirectory(view) {
   const writing = view === 'write';
   const filters = directoryFilters[view];
   const heading = writing ? '한자 따라 쓰기' : '한자 도감';
-  const prompt = writing ? catalog.length+'자 중 쓰고 싶은 글자를 눌러요.' : '궁금한 글자를 눌러 뜻과 소리를 알아봐요.';
+  const prompt = writing ? catalog.length+'자 중 쓰고 싶은 글자를 눌러요.' : '궁금한 글자를 눌러 뜻과 음를 알아봐요.';
   const groups = ['전체', ...new Set(catalog.map(c=>c.group))];
   main.innerHTML = '<div class="title-block"><h1>'+heading+'</h1><p>'+prompt+'</p></div>'+
     '<div class="book-controls"><label class="search">'+icon('search')+
-    '<input aria-label="한자, 뜻, 소리 검색" type="search" id="query" placeholder="한자, 뜻, 소리 찾기"></label>'+
+    '<input aria-label="한자, 뜻, 음 검색" type="search" id="query" placeholder="한자, 뜻, 음 찾기"></label>'+
     '<div class="filters" role="group" aria-label="주제 고르기">'+groups.map(g=>
       '<button class="filter" data-group="'+g+'">'+g+'</button>').join('')+'</div>'+
     (writing ? '<a class="btn" href="'+studyLink('write','today','write')+'">이번 글자 쓰기</a>' : '')+
@@ -166,7 +188,7 @@ function setupRound(n) {
     step:'quiz',newCount:entry.attempt.newCount,finished:false};
 }
 function instructionHeader(){const s=session;const steps=['cards','write','quiz'];const stepLabels=['카드 보기','따라 쓰기','뜻 맞히기'];return '<a href="#'+s.from+'" class="back">'+icon('left')+({home:'놀이터로',book:'한자 도감으로',forest:'나의 숲으로',write:'글자 목록으로'}[s.from])+'</a><div class="lesson-heading"><h1>'+(s.round?roundName(s.round):titles[s.mode])+'</h1><span class="counter-label">'+(s.i+1)+' / '+s.cards.length+(s.step==='quiz'?'문제':'글자')+'</span></div>'+(s.mode==='adventure'?'<div class="step-bar">'+steps.map((v,i)=>'<span class="'+(s.step===v?'current':'')+'" '+(s.step===v?'aria-current="step"':'')+'>'+(i+1)+'. '+stepLabels[i]+'</span>').join('')+'</div>':'')}
-function viewCard(c){return '<div class="learn-content"><div class="glyph bigglyph">'+c.glyph+'</div><div class="read-area">'+tag(c.group)+'<h2>'+names(c)+'</h2><p>'+c.clue+'</p><div class="example"><b>'+c.word+'</b><p>'+c.example+'</p></div>'+listenBtn()+'</div></div><div class="lesson-bottom">'+(session.mode==='adventure'?'':('<a class="btn" href="'+studyLink('write',c.glyph,session.from)+'">이 글자 써 보기</a>'))+cta(session.mode==='adventure'?'따라 쓰러 가기':'익혔어요','advance')+'</div>'}
+function viewCard(c){return '<div class="learn-content"><div class="glyph bigglyph">'+c.glyph+'</div><div class="read-area">'+tag(c.group)+'<h2>'+names(c)+'</h2><p>'+c.clue+'</p><div class="example"><b>'+c.word+'</b><p>'+c.example+'</p></div>'+'</div></div><div class="lesson-bottom">'+(session.mode==='adventure'?'':('<a class="btn" href="'+studyLink('write',c.glyph,session.from)+'">이 글자 써 보기</a>'))+cta(session.mode==='adventure'?'따라 쓰러 가기':'익혔어요','advance')+'</div>'}
 function viewWrite(c) {
   return '<div class="learn-content"><div class="pad" id="pad">'+strokeBoard(c.glyph)+
     '<canvas id="ink" aria-label="'+names(c)+' 쓰기 칸. 손가락이나 펜으로 따라 써요."></canvas></div>'+
@@ -178,7 +200,7 @@ function viewWrite(c) {
     '<button class="btn" data-stroke="step">한 획씩 보기</button>'+
     '<button class="btn" data-stroke="write" hidden>따라 쓰기</button></div>'+
     '<div class="draw-controls"><button class="ink-btn" data-action="undo">'+icon('undo')+' 한 획 지우기</button>'+
-    '<button class="ink-btn" data-action="clear">다시 쓰기</button></div>'+listenBtn()+
+    '<button class="ink-btn" data-action="clear">다시 쓰기</button></div>'+
     '</div></div><div class="lesson-bottom"><button class="btn" data-action="skip">쓰기 건너뛰기</button>'+
     cta('다 썼어요','advance',true)+'</div>';
 }
@@ -198,7 +220,7 @@ function viewQuiz(c) {
     c.glyph+'</span><div class="choices">'+choices+'</div><p class="feedback" id="feedback" role="status">'+feedback+
     '</p><div class="lesson-bottom">'+cta(s.i===s.cards.length-1?'놀이 마치기':'다음 글자','advance',!question.correct)+'</div>';
 }
-function renderLesson(){releaseInk();question=null;const s=session,c=s.cards[s.i];const body=s.step==='cards'?viewCard(c):s.step==='write'?viewWrite(c):viewQuiz(c);main.innerHTML='<div class="lesson-wrap">'+instructionHeader()+'<section class="learn-panel">'+body+'</section></div>';if(s.step==='write')setupInk();if(s.step==='quiz')speak('이 한자는 어떤 뜻일까요?',false)}
+function renderLesson(){releaseInk();question=null;const s=session,c=s.cards[s.i];const body=s.step==='cards'?viewCard(c):s.step==='write'?viewWrite(c):viewQuiz(c);main.innerHTML='<div class="lesson-wrap">'+instructionHeader()+'<section class="learn-panel">'+body+'</section></div>';if(s.step==='write')setupInk();}
 function showRoundResult(s) {
   const n=nextRound();
   const message=n ? s.cards.length+'문제를 다 풀었어요. 쉬었다 와도 좋아요.' : '일곱 번의 퀴즈를 모두 마쳤어요!';
@@ -207,9 +229,8 @@ function showRoundResult(s) {
     s.cards.map(c=>'<span class="glyph">'+c.glyph+'</span>').join('')+'</div>'+
     (n?'<a class="btn primary" href="'+roundHref(n)+'">'+n+'회 퀴즈 풀기</a> ':'')+
     '<a class="btn" href="#home">놀이터로 가기</a></div></div>';
-  speak('참 잘했어요!',false);
 }
-function showResult(){releaseInk();session.finished=true;const s=session;if(s.round){showRoundResult(s);return}main.innerHTML='<div class="lesson-wrap"><a href="#'+s.from+'" class="back">'+icon('left')+'돌아가기</a><div class="learn-panel result"><div class="reward-mark">'+icon(s.newCount?'acorn':'sprout')+'</div><h2>'+(s.skipAll?'다음에 또 만나요!':'참 잘했어요!')+'</h2><p>'+(s.newCount?'새 한자 '+s.newCount+'글자를 익혀 도토리 '+s.newCount+'알을 모았어요.':s.skipAll?'쓰고 싶을 때 다시 연습해요.':'익힌 글자를 한 번 더 연습했어요.')+'</p><div class="result-chars">'+s.cards.map(c=>'<span class="glyph">'+c.glyph+'</span>').join('')+'</div><a class="btn primary" href="#'+s.from+'">'+({home:'놀이터로 가기',book:'도감으로 가기',forest:'나의 숲으로 가기',write:'다른 글자 쓰기'}[s.from])+'</a> <a class="btn" href="#forest">도토리 보기</a></div></div>';speak(s.skipAll?'다음에 또 만나요.':'참 잘했어요!',false)}
+function showResult(){releaseInk();session.finished=true;const s=session;if(s.round){showRoundResult(s);return}main.innerHTML='<div class="lesson-wrap"><a href="#'+s.from+'" class="back">'+icon('left')+'돌아가기</a><div class="learn-panel result"><div class="reward-mark">'+icon(s.newCount?'acorn':'sprout')+'</div><h2>'+(s.skipAll?'다음에 또 만나요!':'참 잘했어요!')+'</h2><p>'+(s.newCount?'새 한자 '+s.newCount+'글자를 익혀 도토리 '+s.newCount+'알을 모았어요.':s.skipAll?'쓰고 싶을 때 다시 연습해요.':'익힌 글자를 한 번 더 연습했어요.')+'</p><div class="result-chars">'+s.cards.map(c=>'<span class="glyph">'+c.glyph+'</span>').join('')+'</div><a class="btn primary" href="#'+s.from+'">'+({home:'놀이터로 가기',book:'도감으로 가기',forest:'나의 숲으로 가기',write:'다른 글자 쓰기'}[s.from])+'</a> <a class="btn" href="#forest">도토리 보기</a></div></div>'}
 function next(skip=false){const s=session;if(!s||s.finished)return;const c=s.cards[s.i];if(s.step==='write'&&!skip&&!ink?.hasInk())return;if(s.step==='quiz'&&!question?.correct)return;
   trackTime();if(s.step==='write'&&!skip){dayStats().writes++;saveLearning()}
   if(s.mode==='adventure'&&s.step!=='quiz'){s.step=s.step==='cards'?'write':'quiz';renderLesson();return}
@@ -223,7 +244,7 @@ function next(skip=false){const s=session;if(!s||s.finished)return;const c=s.car
   if(s.i===s.cards.length-1){s.skipAll=!s.didPractice;showResult();return}
   s.i++;s.step=s.mode==='review'?'quiz':beginStep(s,s.cards[s.i]);renderLesson();
 }
-function choose(i){if(!session||session.finished||!question||question.correct)return;const answer=question.choices[i],c=session.cards[session.i];if(!answer||question.wrong.has(i))return;if(!question.wrong.size)firstAnswer(c,answer.glyph===c.glyph);const b=document.querySelector('[data-choice="'+i+'"]');const f=document.getElementById('feedback');if(answer.glyph===c.glyph){question.correct=true;b.classList.add('good');f.textContent='맞았어요! '+names(c)+'!';speak('맞았어요! '+names(c)+'.',false);document.querySelectorAll('.choice').forEach(el=>el.disabled=true);document.querySelector('[data-action="advance"]').disabled=false}else{question.wrong.add(i);b.classList.add('try');b.disabled=true;f.textContent='다시 골라 봐요. '+c.clue;speak('다시 골라 봐요. '+c.clue,false)}
+function choose(i){if(!session||session.finished||!question||question.correct)return;const answer=question.choices[i],c=session.cards[session.i];if(!answer||question.wrong.has(i))return;if(!question.wrong.size)firstAnswer(c,answer.glyph===c.glyph);const b=document.querySelector('[data-choice="'+i+'"]');const f=document.getElementById('feedback');if(answer.glyph===c.glyph){question.correct=true;b.classList.add('good');f.textContent='맞았어요! '+names(c)+'!';playCorrectChime();document.querySelectorAll('.choice').forEach(el=>el.disabled=true);document.querySelector('[data-action="advance"]').disabled=false}else{question.wrong.add(i);b.classList.add('try');b.disabled=true;f.textContent='다시 골라 봐요. '+c.clue}
   if(session.round){
     learning.rounds[session.round].attempt.question={
       choices:question.choices.map(c=>c.glyph),wrong:[...question.wrong],correct:question.correct
@@ -245,7 +266,6 @@ function setupInk(){const canvas=document.getElementById('ink'),ctx=canvas.getCo
 function renderRoute(){
   trackTime();familyLock();main.classList.remove('family');
   releaseInk();
-  window.speechSynthesis?.cancel();
   clearTimeout(toastTimer);
   document.getElementById('toast').textContent='';
   let parts;
@@ -310,5 +330,5 @@ function renderRoute(){
   window.scrollTo(0,0);
   main.focus({preventScroll:true});
 }
-main.addEventListener('click',e=>{const choice=e.target.closest('[data-choice]');if(choice){choose(Number(choice.dataset.choice));return}const btn=e.target.closest('[data-action]');if(!btn||!session)return;switch(btn.dataset.action){case 'listen':{const c=session.cards[session.i];speak(c.meaning+', '+c.reading+'. '+c.clue);break}case 'advance':next();break;case 'skip':next(true);break;case 'clear':ink?.clear();break;case 'undo':ink?.undo();break}});
+main.addEventListener('click',e=>{const choice=e.target.closest('[data-choice]');if(choice){choose(Number(choice.dataset.choice));return}const btn=e.target.closest('[data-action]');if(!btn||!session)return;switch(btn.dataset.action){case 'advance':next();break;case 'skip':next(true);break;case 'clear':ink?.clear();break;case 'undo':ink?.undo();break}});
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));document.querySelector('.skip').onclick=e=>{e.preventDefault();main.focus()};window.addEventListener('hashchange',renderRoute);renderRoute();startClock();if(saveFailed)toast('이 브라우저에서는 학습 기록이 창을 닫을 때 사라질 수 있어요.');
