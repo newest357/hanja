@@ -50,6 +50,7 @@ function intro(){
   mathRoot.innerHTML='<section class="hero"><div class="hero-copy"><span class="tag">초등 1학년 수학</span>'+
     '<h1>50까지의<br><strong>수 탐정</strong></h1><p>5단원 심화 · 단서를 모아 수수께끼 10개를 풀어요.</p>'+
     '<a class="btn primary" href="challenge.html">수 탐정 도전</a></div></section>'+
+    '<section class="math-panel"><h2>새로운 수학 탐험</h2><p>구구단 6~9단 · 분수 · 측정 단위 · 시계</p><a class="btn primary" href="math-extra.html">수학 탐험 열기</a></section>'+ 
     courseTile()+
     '<section class="math-panel"><h2>도토리로 10 만들기</h2><p>도토리를 옮겨 열 칸을 채워요.</p>'+
     '<button class="btn primary" data-do="start">'+(s?(s.index+1)+'번 문제 이어 하기':'10문제 시작')+'</button></section>'+
